@@ -1,15 +1,23 @@
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+
 import 'qr_scanner.dart';
 import 'menu_setup_page.dart';
 import 'fruit_lunch_requests_page.dart';
 import 'snacks_orders_page.dart';
 import 'login_page.dart';
+import 'config.dart'; // ✅ For AppConfig.apiBaseUrl
 
 class AdminDashboard extends StatefulWidget {
   final String adminName;
+  final String jwtToken; // ✅ Pass token here
 
-  const AdminDashboard({super.key, required this.adminName});
+  const AdminDashboard({
+    super.key,
+    required this.adminName,
+    required this.jwtToken,
+  });
 
   @override
   State<AdminDashboard> createState() => _AdminDashboardState();
@@ -27,22 +35,25 @@ class _AdminDashboardState extends State<AdminDashboard> {
   }
 
   Future<void> _fetchDashboardData() async {
+    setState(() => isLoading = true);
+
     try {
-      final fruitSnapshot = await FirebaseFirestore.instance
-          .collection('fruit_lunch_requests')
-          .get();
+      final res = await http.get(
+        Uri.parse('${AppConfig.apiBaseUrl}/api/fruit-lunch-requests'),
+      );
 
-      final couponSnapshot = await FirebaseFirestore.instance
-          .collection('coupon_logs')
-          .get();
-
-      setState(() {
-        totalFruitRequests = fruitSnapshot.docs.length;
-        totalCouponsCollected = couponSnapshot.docs.length;
-        isLoading = false;
-      });
+      if (res.statusCode == 200) {
+        final data = json.decode(res.body);
+        setState(() {
+          totalFruitRequests = data['fruitRequests'] ?? 0;
+          totalCouponsCollected = data['couponsCollected'] ?? 0;
+          isLoading = false;
+        });
+      } else {
+        throw Exception("Failed to load dashboard data");
+      }
     } catch (e) {
-      print("Error loading dashboard data: $e");
+      print("Error: $e");
       setState(() => isLoading = false);
     }
   }
@@ -58,18 +69,19 @@ class _AdminDashboardState extends State<AdminDashboard> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey.shade100,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         backgroundColor: Colors.deepOrangeAccent,
         elevation: 0,
         title: Row(
           children: [
             const CircleAvatar(
-              backgroundImage: AssetImage('assets/admin_avatar.png'),
+              backgroundImage: AssetImage('assets/images/admin_avatar.png'),
               radius: 18,
             ),
             const SizedBox(width: 10),
-            Text("Hi, ${widget.adminName}", style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text("Hi, ${widget.adminName}",
+                style: const TextStyle(fontWeight: FontWeight.bold)),
           ],
         ),
         actions: [
@@ -79,59 +91,75 @@ class _AdminDashboardState extends State<AdminDashboard> {
           )
         ],
       ),
-      body: isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-        onRefresh: _fetchDashboardData,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-          physics: const AlwaysScrollableScrollPhysics(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Dashboard Overview',
-                style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Colors.black87),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildStatCard(
-                      "Fruit Requests",
-                      "$totalFruitRequests",
-                      Icons.local_florist,
-                      Colors.green.shade600,
-                      Colors.green.shade100,
+      body: Container(
+        decoration: const BoxDecoration(
+          image: DecorationImage(
+            image: AssetImage("assets/images/admin_bg.jpg"),
+            fit: BoxFit.cover,
+          ),
+        ),
+        child: isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : RefreshIndicator(
+          onRefresh: _fetchDashboardData,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding:
+            const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Dashboard Overview',
+                  style: TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildStatCard(
+                        "Fruit Requests",
+                        "$totalFruitRequests",
+                        Icons.local_florist,
+                        Colors.green.shade600,
+                        Colors.green.shade100.withOpacity(0.7),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: _buildStatCard(
-                      "Coupons Collected",
-                      "$totalCouponsCollected",
-                      Icons.confirmation_num,
-                      Colors.deepOrange,
-                      Colors.orange.shade100,
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: _buildStatCard(
+                        "Coupons Collected",
+                        "$totalCouponsCollected",
+                        Icons.confirmation_num,
+                        Colors.deepOrange,
+                        Colors.orange.shade100.withOpacity(0.7),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 30),
-              const Text(
-                'Admin Tools',
-                style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Colors.black87),
-              ),
-              const SizedBox(height: 16),
-              _buildActionGrid(),
-            ],
+                  ],
+                ),
+                const SizedBox(height: 30),
+                const Text(
+                  'Admin Tools',
+                  style: TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white),
+                ),
+                const SizedBox(height: 16),
+                _buildActionGrid(),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildStatCard(String title, String value, IconData icon, Color color, Color bgColor) {
+  Widget _buildStatCard(String title, String value, IconData icon, Color color,
+      Color bgColor) {
     return Container(
       decoration: BoxDecoration(
         color: bgColor,
@@ -145,9 +173,11 @@ class _AdminDashboardState extends State<AdminDashboard> {
           const SizedBox(height: 12),
           Text(
             value,
-            style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: color),
+            style: TextStyle(
+                fontSize: 26, fontWeight: FontWeight.bold, color: color),
           ),
-          Text(title, style: const TextStyle(fontSize: 14, color: Colors.black87)),
+          Text(title,
+              style: const TextStyle(fontSize: 14, color: Colors.black87)),
         ],
       ),
     );
@@ -159,25 +189,26 @@ class _AdminDashboardState extends State<AdminDashboard> {
         'label': 'Setup Menu',
         'icon': Icons.restaurant_menu,
         'color': Colors.deepOrange,
-        'page': const MenuSetupPage()
+        'page': const MenuSetupPage(),
       },
       {
         'label': 'Fruit Lunch Requests',
         'icon': Icons.local_florist,
         'color': Colors.green,
-        'page': const FruitLunchRequestsPage()
+        'page': const FruitLunchRequestsPage(),
       },
       {
         'label': 'Snacks Orders',
         'icon': Icons.fastfood,
         'color': Colors.brown,
-        'page': const SnacksOrdersPage()
+        'page': const SnacksOrdersPage(),
       },
       {
         'label': 'Scan QR',
         'icon': Icons.qr_code_scanner,
         'color': Colors.blue,
-        'page': const QRScannerPage()
+        'page': QRScannerPage(scannerId: widget.adminName),
+        // ✅ Inject token
       },
     ];
 
@@ -199,7 +230,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
             gradient: LinearGradient(
-              colors: [itemColor.withOpacity(0.9), itemColor.withOpacity(0.7)],
+              colors: [
+                itemColor.withOpacity(0.9),
+                itemColor.withOpacity(0.7)
+              ],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -224,11 +258,13 @@ class _AdminDashboardState extends State<AdminDashboard> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(item['icon'] as IconData, size: 32, color: Colors.white),
+                    Icon(item['icon'] as IconData,
+                        size: 32, color: Colors.white),
                     const SizedBox(height: 10),
                     Text(
                       item['label'] as String,
-                      style: const TextStyle(fontSize: 14, color: Colors.white),
+                      style:
+                      const TextStyle(fontSize: 14, color: Colors.white),
                       textAlign: TextAlign.center,
                     ),
                   ],

@@ -1,5 +1,8 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:http/http.dart' as http;
+import 'snack_order_status_page.dart';
+import 'config.dart';
 
 class EmployeeSnackOrderPage extends StatefulWidget {
   final String employeeId;
@@ -11,322 +14,198 @@ class EmployeeSnackOrderPage extends StatefulWidget {
 }
 
 class _EmployeeSnackOrderPageState extends State<EmployeeSnackOrderPage> {
-  final _formKey = GlobalKey<FormState>();
   final TextEditingController _roomController = TextEditingController();
-  bool _orderPlaced = false;
+  bool _isSubmitting = false;
 
-  final List<String> _availableSnacks = [
-    'Samosa',
-    'Sandwich',
-    'Burger',
-    'Tea',
-    'Coffee',
-    'Juice',
-  ];
-
-  final Map<String, String> _snackImages = {
-    'Samosa': '🥟',
-    'Sandwich': '🥪',
-    'Burger': '🍔',
-    'Tea': '🍵',
-    'Coffee': '☕',
-    'Juice': '🧃',
-  };
-
+  List<String> _availableSnacks = [];
+  Map<String, String> _snackEmojis = {};
+  Map<String, int> _snackCosts = {};
   Map<String, int> _selectedSnacks = {};
 
-  final Map<String, String> _weeklyChart = {
-    'Monday': 'Samosa',
-    'Tuesday': 'Sandwich',
-    'Wednesday': 'Burger',
-    'Thursday': 'Tea',
-    'Friday': 'Coffee',
-    'Saturday': 'Juice',
-  };
+  @override
+  void initState() {
+    super.initState();
+    _loadAvailableSnacks();
+  }
+
+  Future<void> _loadAvailableSnacks() async {
+    try {
+      final response = await http.get(Uri.parse(AppConfig.snacks));
+      if (response.statusCode == 200) {
+        final List data = jsonDecode(response.body);
+        setState(() {
+          _availableSnacks = data.map((e) => e['name'] as String).toList();
+          _snackEmojis = {for (var s in data) s['name']: s['emoji'] ?? '🍴'};
+          _snackCosts = {for (var s in data) s['name']: s['cost'] ?? 0};
+        });
+      } else {
+        throw Exception("Failed to load snacks");
+      }
+    } catch (e) {
+      _showError("Error loading snacks: $e");
+    }
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text("❌ $message")),
+    );
+  }
+
+  int _calculateTotalPrice() {
+    return _selectedSnacks.entries.fold(
+      0,
+          (sum, entry) => sum + (_snackCosts[entry.key] ?? 0) * entry.value,
+    );
+  }
 
   Future<void> _submitOrder() async {
-    if (_roomController.text.trim().isEmpty || _selectedSnacks.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Please select snacks and enter your room number."),
-          backgroundColor: Colors.red,
-        ),
-      );
+    final room = _roomController.text.trim();
+    if (room.isEmpty || _selectedSnacks.isEmpty) {
+      _showError("Please enter your room number and select snacks.");
       return;
     }
 
-    for (var entry in _selectedSnacks.entries) {
-      await FirebaseFirestore.instance.collection('snackOrders').add({
-        'snack': entry.key,
-        'quantity': entry.value,
-        'employeeId': widget.employeeId,
-        'room': _roomController.text.trim(),
-        'timestamp': Timestamp.now(),
-        'amount': null,
-      });
-    }
+    final total = _calculateTotalPrice();
 
-    setState(() {
-      _selectedSnacks.clear();
-      _roomController.clear();
-      _orderPlaced = true;
-    });
+    final items = _selectedSnacks.entries.map((entry) {
+      final snack = entry.key;
+      final quantity = entry.value;
+      final cost = (_snackCosts[snack] ?? 0) * quantity;
+      return {
+        'snack': snack,
+        'quantity': quantity,
+        'cost': cost,
+      };
+    }).toList();
 
-    Future.delayed(const Duration(seconds: 3), () {
-      setState(() {
-        _orderPlaced = false;
-      });
-    });
-  }
+    try {
+      setState(() => _isSubmitting = true);
 
-  void _showAddSnackDialog() {
-    final TextEditingController snackController = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text("Add New Snack"),
-        content: TextField(
-          controller: snackController,
-          decoration: const InputDecoration(hintText: "Snack name"),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text("Cancel")),
-          ElevatedButton(
-            onPressed: () {
-              final newSnack = snackController.text.trim();
-              if (newSnack.isNotEmpty && !_availableSnacks.contains(newSnack)) {
-                setState(() {
-                  _availableSnacks.add(newSnack);
-                  _snackImages[newSnack] = '🍽️';
-                });
-              }
-              Navigator.pop(context);
-            },
-            child: const Text("Add"),
-          )
-        ],
-      ),
-    );
-  }
+      final response = await http.post(
+        Uri.parse(AppConfig.snackOrders),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'employeeId': widget.employeeId,
+          'room': room,
+          'items': items,
+          'total': total,
+        }),
+      );
 
-  Widget _buildWeeklyChart() {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-      decoration: BoxDecoration(
-        color: Colors.teal.shade50,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        children: _weeklyChart.entries.map((entry) {
-          return ListTile(
-            dense: true,
-            leading: Text(entry.key, style: const TextStyle(fontWeight: FontWeight.w600)),
-            trailing: Text("${_snackImages[entry.value] ?? "🍽️"} ${entry.value}",
-                style: const TextStyle(fontWeight: FontWeight.bold)),
-          );
-        }).toList(),
-      ),
-    );
-  }
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        _roomController.clear();
+        _selectedSnacks.clear();
 
-  Widget _buildSnackGrid() {
-    return GridView.builder(
-      shrinkWrap: true,
-      itemCount: _availableSnacks.length,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 12,
-        childAspectRatio: 0.9,
-      ),
-      itemBuilder: (context, index) {
-        final snack = _availableSnacks[index];
-        final isSelected = _selectedSnacks.containsKey(snack);
-        final qty = _selectedSnacks[snack] ?? 1;
-
-        return GestureDetector(
-          onTap: () {
-            setState(() {
-              if (isSelected) {
-                _selectedSnacks.remove(snack);
-              } else {
-                _selectedSnacks[snack] = 1;
-              }
-            });
-          },
-          child: Container(
-            decoration: BoxDecoration(
-              color: isSelected ? Colors.teal[100] : Colors.grey[200],
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: isSelected ? Colors.teal : Colors.transparent,
-                width: 2,
-              ),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(_snackImages[snack] ?? "🍽️", style: const TextStyle(fontSize: 32)),
-                const SizedBox(height: 8),
-                Text(snack, style: const TextStyle(fontSize: 16)),
-                if (isSelected)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.remove, size: 18),
-                        onPressed: () {
-                          if (qty > 1) {
-                            setState(() => _selectedSnacks[snack] = qty - 1);
-                          }
-                        },
-                      ),
-                      Text('$qty'),
-                      IconButton(
-                        icon: const Icon(Icons.add, size: 18),
-                        onPressed: () {
-                          setState(() => _selectedSnacks[snack] = qty + 1);
-                        },
-                      ),
-                    ],
-                  ),
-              ],
-            ),
+        if (!mounted) return;
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => SnackOrderStatusPage(employeeId: widget.employeeId),
           ),
         );
-      },
+      } else {
+        throw Exception("Failed to submit order: ${response.body}");
+      }
+    } catch (e) {
+      _showError(e.toString());
+    } finally {
+      setState(() => _isSubmitting = false);
+    }
+  }
+
+  Widget _buildSnackCard(String snack) {
+    final emoji = _snackEmojis[snack] ?? "🍴";
+    final cost = _snackCosts[snack] ?? 0;
+    final quantity = _selectedSnacks[snack] ?? 0;
+
+    return Card(
+      elevation: 2,
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      child: ListTile(
+        leading: Text(emoji, style: const TextStyle(fontSize: 20)),
+        title: Text(snack),
+        subtitle: Text("₹$cost"),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              icon: const Icon(Icons.remove),
+              onPressed: quantity > 0
+                  ? () {
+                setState(() {
+                  if (quantity > 1) {
+                    _selectedSnacks[snack] = quantity - 1;
+                  } else {
+                    _selectedSnacks.remove(snack);
+                  }
+                });
+              }
+                  : null,
+            ),
+            Text('$quantity'),
+            IconButton(
+              icon: const Icon(Icons.add),
+              onPressed: () {
+                setState(() {
+                  _selectedSnacks[snack] = quantity + 1;
+                });
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final orderPreview = _selectedSnacks.entries
-        .map((e) => "${_snackImages[e.key] ?? ''} ${e.key}×${e.value}")
-        .join(', ');
+    final total = _calculateTotalPrice();
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Lunchify - Snacks"),
-        backgroundColor: Colors.teal.shade700,
-        elevation: 0,
+        title: const Text("Order Snacks"),
+        backgroundColor: Colors.deepOrange,
       ),
-      body: Stack(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
-            child: ListView(
-              children: [
-                const Text("🗓️ Weekly Snack Chart",
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 10),
-                _buildWeeklyChart(),
-                const SizedBox(height: 20),
-
-                const Text("🍴 Select Snacks",
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 10),
-                _buildSnackGrid(),
-
-                const SizedBox(height: 20),
-                TextFormField(
-                  controller: _roomController,
-                  decoration: const InputDecoration(
-                    labelText: '🏠 Room Number',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-
-                const SizedBox(height: 20),
-                ElevatedButton.icon(
-                  icon: const Icon(Icons.add),
-                  label: const Text("Add New Snack"),
-                  onPressed: _showAddSnackDialog,
-                  style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.orangeAccent),
-                ),
-
-                const SizedBox(height: 30),
-                const Divider(thickness: 2),
-                const Text("📜 Your Orders",
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 10),
-
-                StreamBuilder<QuerySnapshot>(
-                  stream: FirebaseFirestore.instance
-                      .collection('snackOrders')
-                      .where('employeeId', isEqualTo: widget.employeeId)
-                      .orderBy('timestamp', descending: true)
-                      .snapshots(),
-                  builder: (context, snapshot) {
-                    if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                      return const Text("No snack orders yet.");
-                    }
-
-                    return Column(
-                      children: snapshot.data!.docs.map((doc) {
-                        final data = doc.data() as Map<String, dynamic>;
-                        return ListTile(
-                          leading: const Icon(Icons.fastfood),
-                          title: Text("${data['snack']} × ${data['quantity']}"),
-                          subtitle: Text("Room: ${data['room']}"),
-                          trailing: Text(
-                            (data['timestamp'] as Timestamp)
-                                .toDate()
-                                .toLocal()
-                                .toString()
-                                .split('.')[0],
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                        );
-                      }).toList(),
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-
-          // Place Order Button
-          if (_selectedSnacks.isNotEmpty)
-            Positioned(
-              bottom: 20,
-              left: 20,
-              right: 20,
-              child: ElevatedButton.icon(
-                icon: const Icon(Icons.check_circle_outline),
-                label: Text("Place Order: $orderPreview"),
-                onPressed: _submitOrder,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.teal,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  textStyle: const TextStyle(fontSize: 16),
-                ),
+      body: _availableSnacks.isEmpty
+          ? const Center(child: CircularProgressIndicator())
+          : Padding(
+        padding: const EdgeInsets.all(16),
+        child: ListView(
+          children: [
+            ..._availableSnacks.map(_buildSnackCard),
+            const SizedBox(height: 24),
+            TextField(
+              controller: _roomController,
+              decoration: const InputDecoration(
+                labelText: "Room Number",
+                border: OutlineInputBorder(),
+                filled: true,
               ),
             ),
-
-          // Success Message
-          if (_orderPlaced)
-            Positioned(
-              bottom: 80,
-              left: 0,
-              right: 0,
-              child: Center(
-                child: Container(
-                  padding:
-                  const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: Colors.green.shade600,
-                    borderRadius: BorderRadius.circular(30),
-                  ),
-                  child: const Text(
-                    "✅ Order Placed Successfully!",
-                    style: TextStyle(color: Colors.white),
-                  ),
+            const SizedBox(height: 20),
+            if (_selectedSnacks.isNotEmpty)
+              Text(
+                "Total: ₹$total",
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              onPressed: _isSubmitting ? null : _submitOrder,
+              icon: const Icon(Icons.send),
+              label: _isSubmitting
+                  ? const CircularProgressIndicator(color: Colors.white)
+                  : const Text("Submit Order"),
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size.fromHeight(50),
+                backgroundColor: Colors.green,
+              ),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }

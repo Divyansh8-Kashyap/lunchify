@@ -1,7 +1,14 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:http/http.dart' as http;
+import 'package:google_sign_in/google_sign_in.dart';
+
 import 'admin_page.dart';
-import 'home_page.dart'; // For employees
+import 'home_page.dart';
+import 'signup_page.dart';
+import 'forgot_password_page.dart';
+import 'auth_service.dart'; // Store token and user info
+import 'config.dart'; // Global API URL
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -10,62 +17,57 @@ class LoginPage extends StatefulWidget {
   State<LoginPage> createState() => _LoginPageState();
 }
 
-class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMixin {
+class _LoginPageState extends State<LoginPage> {
   final TextEditingController employeeIdController = TextEditingController();
-  final TextEditingController departmentController = TextEditingController();
   final TextEditingController passwordController = TextEditingController();
+  bool isLoading = false;
 
-  late AnimationController _animationController;
-  late Animation<double> _scaleAnimation;
-
-  @override
-  void initState() {
-    super.initState();
-    _animationController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 300),
-      lowerBound: 0.0,
-      upperBound: 0.1,
-    )..addListener(() {
-      setState(() {});
-    });
-
-    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.95).animate(_animationController);
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: Colors.red),
+    );
   }
 
-  Future<void> loginUser() async {
-    final id = employeeIdController.text.trim(); // 🔄 removed .toUpperCase()
-    final dept = departmentController.text.trim(); // 🔄 removed .toLowerCase()
+  Future<void> _loginWithEmployeeId() async {
+    final employeeId = employeeIdController.text.trim().toUpperCase();
     final password = passwordController.text.trim();
 
-    if (id.isEmpty || dept.isEmpty || password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Please fill all fields.")),
-      );
+    if (employeeId.isEmpty || password.isEmpty) {
+      _showError("Please fill in all fields");
       return;
     }
 
-    print("📤 Attempting login with ID: $id, Dept: $dept, Password: $password");
+    setState(() => isLoading = true);
 
     try {
-      final querySnapshot = await FirebaseFirestore.instance
-          .collection('users')
-          .where('id', isEqualTo: id)
-          .where('department', isEqualTo: dept)
-          .where('password', isEqualTo: password)
-          .get();
+      final response = await http.post(
+        Uri.parse('${AppConfig.apiBaseUrl}/api/login'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'employeeId': employeeId,
+          'password': password,
+        }),
+      );
 
-      if (querySnapshot.docs.isNotEmpty) {
-        final userData = querySnapshot.docs.first.data();
-        final isAdmin = userData['isAdmin'] ?? false;
-        final userName = userData['name'] ?? '';
-        final userId = userData['id'] ?? '';
+      if (response.statusCode == 200) {
+        final json = jsonDecode(response.body);
+        AuthService.token = json['token'];
+        AuthService.user = json['user'];
+
+        final bool isAdmin = AuthService.user?['is_admin'] == 1; // since MySQL tinyint
+
+        final name = AuthService.user?['name'] ?? '';
+        final empId = AuthService.user?['employeeId'] ?? '';
+        final token = AuthService.token ?? '';
 
         if (isAdmin) {
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(
-              builder: (_) => AdminPage(adminName: userName),
+              builder: (_) => AdminPage(
+                adminName: name,
+                jwtToken: token,
+              ),
             ),
           );
         } else {
@@ -73,120 +75,171 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
             context,
             MaterialPageRoute(
               builder: (_) => LunchifyHomePage(
-                employeeName: userName,
-                employeeId: userId,
+                employeeName: name,
+                employeeId: empId,
               ),
             ),
           );
         }
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("❌ Invalid credentials. Try again.")),
-        );
+        final error = jsonDecode(response.body)['message'] ?? 'Login failed';
+        _showError(error);
       }
     } catch (e) {
-      print("❌ Login error: $e");
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("⚠️ Error: ${e.toString()}")),
-      );
+      _showError("Server error: ${e.toString()}");
     }
+
+    setState(() => isLoading = false);
   }
 
-  @override
-  void dispose() {
-    _animationController.dispose();
-    super.dispose();
-  }
+  // Optional: Google Sign-In
+  Future<void> _loginWithGoogle() async {
+    setState(() => isLoading = true);
+    try {
+      final GoogleSignInAccount? googleUser = await GoogleSignIn().signIn();
+      if (googleUser == null) {
+        setState(() => isLoading = false);
+        return; // User cancelled
+      }
 
-  Widget _buildTextField({
-    required TextEditingController controller,
-    required String label,
-    bool obscure = false,
-    IconData? icon,
-  }) {
-    return TextField(
-      controller: controller,
-      obscureText: obscure,
-      decoration: InputDecoration(
-        labelText: label,
-        prefixIcon: icon != null ? Icon(icon, color: Colors.deepOrange) : null,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        focusedBorder: OutlineInputBorder(
-          borderSide: const BorderSide(color: Colors.deepOrange),
-          borderRadius: BorderRadius.circular(12),
-        ),
-      ),
-    );
+      // Send googleUser.email to backend to verify employee ID mapping
+      final response = await http.post(
+        Uri.parse('${AppConfig.apiBaseUrl}/api/login/google'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'email': googleUser.email}),
+      );
+
+      if (response.statusCode == 200) {
+        final json = jsonDecode(response.body);
+        AuthService.token = json['token'];
+        AuthService.user = json['user'];
+
+        final bool isAdmin = AuthService.user?['isAdmin'] == true;
+        final name = AuthService.user?['name'] ?? '';
+        final empId = AuthService.user?['employeeId'] ?? '';
+        final token = AuthService.token ?? '';
+
+        if (isAdmin) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (_) => AdminPage(adminName: name, jwtToken: token),
+            ),
+          );
+        } else {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (_) => LunchifyHomePage(employeeName: name, employeeId: empId),
+            ),
+          );
+        }
+      } else {
+        final error = jsonDecode(response.body)['message'] ?? 'Google login failed';
+        _showError(error);
+      }
+    } catch (e) {
+      _showError("Google login error: ${e.toString()}");
+    }
+
+    setState(() => isLoading = false);
   }
 
   @override
   Widget build(BuildContext context) {
-    final scale = _scaleAnimation.value;
-
     return Scaffold(
-      backgroundColor: Colors.grey[100],
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            children: [
-              const Icon(Icons.lunch_dining, size: 80, color: Colors.deepOrange),
-              const SizedBox(height: 20),
-              const Text(
-                'Welcome to Lunchify',
-                style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 30),
-              _buildTextField(
-                controller: employeeIdController,
-                label: 'Employee ID',
-                icon: Icons.badge,
-              ),
-              const SizedBox(height: 16),
-              _buildTextField(
-                controller: departmentController,
-                label: 'Department',
-                icon: Icons.apartment,
-              ),
-              const SizedBox(height: 16),
-              _buildTextField(
-                controller: passwordController,
-                label: 'Password',
-                obscure: true,
-                icon: Icons.lock,
-              ),
-              const SizedBox(height: 30),
-              GestureDetector(
-                onTapDown: (_) => _animationController.forward(),
-                onTapUp: (_) {
-                  _animationController.reverse();
-                  loginUser();
-                },
-                child: Transform.scale(
-                  scale: scale,
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    decoration: BoxDecoration(
-                      color: Colors.deepOrange,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Center(
-                      child: Text(
-                        'Login',
-                        style: TextStyle(
-                          fontSize: 18,
-                          color: Colors.white,
-                          letterSpacing: 1.2,
-                        ),
-                      ),
+      body: Stack(
+        children: [
+          Image.asset(
+            "assets/images/8BAE09D1-7DE6-42A7-BD6E-D33305007554.jpeg",
+            fit: BoxFit.cover,
+            width: double.infinity,
+            height: double.infinity,
+          ),
+          Container(color: Colors.black.withOpacity(0.5)),
+          Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Column(
+                children: [
+                  const Text(
+                    "Login",
+                    style: TextStyle(
+                      fontSize: 36,
+                      color: Colors.amberAccent,
+                      fontFamily: 'PlayfairDisplay',
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
-                ),
+                  const SizedBox(height: 30),
+                  TextField(
+                    controller: employeeIdController,
+                    keyboardType: TextInputType.text,
+                    decoration: const InputDecoration(
+                      labelText: 'Employee ID',
+                      prefixIcon: Icon(Icons.badge),
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: passwordController,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Password',
+                      prefixIcon: Icon(Icons.lock),
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  ElevatedButton(
+                    onPressed: isLoading ? null : _loginWithEmployeeId,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.amber,
+                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 24),
+                    ),
+                    child: isLoading
+                        ? const CircularProgressIndicator(color: Colors.white)
+                        : const Text("Login", style: TextStyle(fontSize: 18)),
+                  ),
+                  const SizedBox(height: 12),
+                  ElevatedButton.icon(
+                    onPressed: isLoading ? null : _loginWithGoogle,
+                    icon: const Icon(Icons.login),
+                    label: const Text("Login with Google"),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.blue,
+                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 24),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextButton(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const ForgotPasswordPage()),
+                      );
+                    },
+                    child: const Text("Forgot Password?", style: TextStyle(color: Colors.white)),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      Navigator.pushReplacement(
+                        context,
+                        MaterialPageRoute(builder: (_) => const SignUpPage()),
+                      );
+                    },
+                    child: const Text("Don't have an account? Sign up", style: TextStyle(color: Colors.white)),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
+            ),
+          )
+        ],
       ),
     );
   }

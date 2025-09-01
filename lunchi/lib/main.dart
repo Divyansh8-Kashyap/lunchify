@@ -1,25 +1,54 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'intro_page.dart'; // ✅ Import your intro page
+import 'intro_page.dart';
+import 'login_page.dart';
+import 'home_page.dart';
+import 'admin_page.dart';
+import 'auth_service.dart';
 
-void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
-  runApp(const MyApp());
+void main() {
+  runApp(const LunchifyApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class LunchifyApp extends StatelessWidget {
+  const LunchifyApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Lunchify App',
+      title: 'Lunchify',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(primarySwatch: Colors.deepOrange),
-      home: const IntroPage(), // ✅ Show splash screen first
+      theme: ThemeData(
+        fontFamily: 'PlayfairDisplay',
+        scaffoldBackgroundColor: Colors.transparent,
+        visualDensity: VisualDensity.adaptivePlatformDensity,
+      ),
+      home: const IntroPage(),
+      routes: {
+        '/login': (context) => const LoginPage(),
+        '/auth': (context) => const AuthWrapper(),
+      },
     );
   }
 }
 
+class AuthWrapper extends StatelessWidget {
+  const AuthWrapper({super.key});
 
+  @override
+  Widget build(BuildContext context) {
+    // Redirect to login if not authenticated
+    if (AuthService.token == null || AuthService.user == null) {
+      return const LoginPage();
+    }
+
+    return AuthService.isAdmin
+        ? AdminPage(
+      adminName: AuthService.name,
+      jwtToken: AuthService.token!,
+    )
+        : LunchifyHomePage(
+      employeeName: AuthService.name,
+      employeeId: AuthService.employeeId,
+    );
+  }
+}
