@@ -7,11 +7,11 @@ import 'menu_setup_page.dart';
 import 'fruit_lunch_requests_page.dart';
 import 'snacks_orders_page.dart';
 import 'login_page.dart';
-import 'config.dart'; // ✅ For AppConfig.apiBaseUrl
+import 'config.dart';
 
 class AdminDashboard extends StatefulWidget {
   final String adminName;
-  final String jwtToken; // ✅ Pass token here
+  final String jwtToken;
 
   const AdminDashboard({
     super.key,
@@ -53,7 +53,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
         throw Exception("Failed to load dashboard data");
       }
     } catch (e) {
-      print("Error: $e");
+      debugPrint("Error: $e");
       setState(() => isLoading = false);
     }
   }
@@ -68,10 +68,13 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
   @override
   Widget build(BuildContext context) {
+    final whiteText = Colors.white;
+    final cardRadius = 16.0;
+
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: Colors.deepOrangeAccent,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         title: Row(
           children: [
@@ -79,111 +82,130 @@ class _AdminDashboardState extends State<AdminDashboard> {
               backgroundImage: AssetImage('assets/images/admin_avatar.png'),
               radius: 18,
             ),
-            const SizedBox(width: 10),
-            Text("Hi, ${widget.adminName}",
-                style: const TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(width: 12),
+            Text(
+              "Hi, ${widget.adminName}",
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 18,
+                color: Colors.white,
+              ),
+            ),
           ],
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.logout),
+            icon: const Icon(Icons.logout, color: Colors.white),
+            tooltip: 'Logout',
             onPressed: () => _logout(context),
-          )
+          ),
         ],
       ),
-      body: Container(
-        decoration: const BoxDecoration(
-          image: DecorationImage(
-            image: AssetImage("assets/images/admin_bg.jpg"),
-            fit: BoxFit.cover,
-          ),
-        ),
-        child: isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : RefreshIndicator(
-          onRefresh: _fetchDashboardData,
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding:
-            const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Dashboard Overview',
-                  style: TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildStatCard(
-                        "Fruit Requests",
-                        "$totalFruitRequests",
-                        Icons.local_florist,
-                        Colors.green.shade600,
-                        Colors.green.shade100.withOpacity(0.7),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: _buildStatCard(
-                        "Coupons Collected",
-                        "$totalCouponsCollected",
-                        Icons.confirmation_num,
-                        Colors.deepOrange,
-                        Colors.orange.shade100.withOpacity(0.7),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 30),
-                const Text(
-                  'Admin Tools',
-                  style: TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white),
-                ),
-                const SizedBox(height: 16),
-                _buildActionGrid(),
-              ],
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: Image.asset(
+              "assets/images/admin_bg.jpg",
+              fit: BoxFit.cover,
             ),
           ),
-        ),
+          Container(color: Colors.black.withOpacity(0.55)),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+              child: isLoading
+                  ? const Center(child: CircularProgressIndicator(color: Colors.amber))
+                  : SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Dashboard Overview',
+                      style: TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildStatCard(
+                            "Fruit Requests",
+                            "$totalFruitRequests",
+                            Icons.local_florist,
+                            Colors.green.shade600,
+                            Colors.green.shade100.withOpacity(0.7),
+                            cardRadius,
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: _buildStatCard(
+                            "Coupons Collected",
+                            "$totalCouponsCollected",
+                            Icons.confirmation_num,
+                            Colors.deepOrange,
+                            Colors.orange.shade100.withOpacity(0.7),
+                            cardRadius,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 30),
+                    const Text(
+                      'Admin Tools',
+                      style: TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    _buildActionGrid(cardRadius),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildStatCard(String title, String value, IconData icon, Color color,
-      Color bgColor) {
+  Widget _buildStatCard(String title, String value, IconData icon, Color iconColor,
+      Color bgColor, double radius) {
     return Container(
       decoration: BoxDecoration(
         color: bgColor,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(radius),
       ),
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 30, color: color),
-          const SizedBox(height: 12),
+          Icon(icon, size: 36, color: iconColor),
+          const SizedBox(height: 14),
           Text(
             value,
             style: TextStyle(
-                fontSize: 26, fontWeight: FontWeight.bold, color: color),
+              fontSize: 32,
+              fontWeight: FontWeight.bold,
+              color: iconColor,
+            ),
           ),
-          Text(title,
-              style: const TextStyle(fontSize: 14, color: Colors.black87)),
+          Text(
+            title,
+            style: const TextStyle(fontSize: 16, color: Colors.black87),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildActionGrid() {
+  Widget _buildActionGrid(double cardRadius) {
     final actions = [
       {
         'label': 'Setup Menu',
@@ -208,7 +230,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
         'icon': Icons.qr_code_scanner,
         'color': Colors.blue,
         'page': QRScannerPage(scannerId: widget.adminName),
-        // ✅ Inject token
       },
     ];
 
@@ -218,8 +239,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
       itemCount: actions.length,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
-        crossAxisSpacing: 16,
         mainAxisSpacing: 16,
+        crossAxisSpacing: 16,
         childAspectRatio: 1.1,
       ),
       itemBuilder: (context, index) {
@@ -228,11 +249,11 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
         return Container(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(cardRadius),
             gradient: LinearGradient(
               colors: [
                 itemColor.withOpacity(0.9),
-                itemColor.withOpacity(0.7)
+                itemColor.withOpacity(0.7),
               ],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
@@ -240,32 +261,31 @@ class _AdminDashboardState extends State<AdminDashboard> {
             boxShadow: [
               BoxShadow(
                 color: itemColor.withOpacity(0.4),
-                blurRadius: 8,
-                offset: const Offset(0, 4),
-              ),
+                blurRadius: 10,
+                offset: const Offset(0, 6),
+              )
             ],
           ),
           child: Material(
             color: Colors.transparent,
+            borderRadius: BorderRadius.circular(cardRadius),
             child: InkWell(
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(cardRadius),
               onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => item['page'] as Widget),
               ),
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(20),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(item['icon'] as IconData,
-                        size: 32, color: Colors.white),
-                    const SizedBox(height: 10),
+                    Icon(item['icon'] as IconData, size: 36, color: Colors.white),
+                    const SizedBox(height: 14),
                     Text(
                       item['label'] as String,
-                      style:
-                      const TextStyle(fontSize: 14, color: Colors.white),
                       textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 16, color: Colors.white, fontWeight: FontWeight.w600),
                     ),
                   ],
                 ),

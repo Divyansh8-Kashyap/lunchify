@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 
 class IntroPage extends StatefulWidget {
@@ -37,57 +38,69 @@ class _IntroPageState extends State<IntroPage>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFFFF7ED),
       body: Stack(
         children: [
-          // 🔹 Background image
           Container(
             decoration: const BoxDecoration(
-              image: DecorationImage(
-                image: AssetImage(
-                    "assets/images/59E2A272-EC93-46B6-9E2A-23ED771642FD.jpeg"),
-                fit: BoxFit.cover,
+              gradient: LinearGradient(
+                colors: [
+                  Color(0xFFFF715B),
+                  Color(0xFFFEF2E4),
+                ],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
               ),
             ),
           ),
-
-          // 🔹 Dark overlay
-          Container(color: Colors.black.withOpacity(0.3)),
-
-          // 🔹 Logo + Text at the bottom
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 80.0),
-              child: FadeTransition(
-                opacity: _fadeAnimation,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-
-                    const SizedBox(height: 20),
-                    const Text(
-                      "LUNCHIFY",
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 42,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                        fontFamily: 'PlayfairDisplay',
-                        letterSpacing: 2,
-                      ),
+          Center(
+            child: FadeTransition(
+              opacity: _fadeAnimation,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.orange.withOpacity(0.1),
+                          blurRadius: 20,
+                          spreadRadius: 5,
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      "Powering Your Daily Meals",
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Colors.white70,
-                        fontFamily: 'Roboto',
-                        fontStyle: FontStyle.italic,
-                      ),
+                    padding: const EdgeInsets.all(20),
+                    child: const Icon(
+                      Icons.fastfood_rounded,
+                      size: 64,
+                      color: Color(0xFFFF715B),
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 32),
+                  const Text(
+                    "LUNCHIFY",
+                    style: TextStyle(
+                      fontSize: 40,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFF222222),
+                      fontFamily: 'Poppins',
+                      letterSpacing: 2,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    "Your Favorite Meals, Just a Tap Away",
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w400,
+                      color: Color(0xFF555555),
+                      fontFamily: 'Poppins',
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

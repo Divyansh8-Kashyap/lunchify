@@ -26,7 +26,7 @@ class LunchifyHomePage extends StatefulWidget {
 }
 
 class _LunchifyHomePageState extends State<LunchifyHomePage>
-    with TickerProviderStateMixin {
+    with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _fadeIn;
   int _couponCount = 0;
@@ -39,7 +39,7 @@ class _LunchifyHomePageState extends State<LunchifyHomePage>
       vsync: this,
       duration: const Duration(seconds: 2),
     );
-    _fadeIn = Tween<double>(begin: 0.0, end: 1.0).animate(
+    _fadeIn = Tween<double>(begin: 0, end: 1).animate(
       CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
     );
     _controller.forward();
@@ -70,7 +70,7 @@ class _LunchifyHomePageState extends State<LunchifyHomePage>
     }
   }
 
-  Future<void> _logout(BuildContext context) async {
+  void _logout(BuildContext context) {
     AuthService.logout();
     Navigator.pushAndRemoveUntil(
       context,
@@ -85,101 +85,132 @@ class _LunchifyHomePageState extends State<LunchifyHomePage>
     super.dispose();
   }
 
-  bool isLoading() => _isLoading;
-
   @override
   Widget build(BuildContext context) {
+    final accentOrange = const Color(0xFFFF715B);
+    final darkGray = const Color(0xFF222222);
+
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: const Color(0xFFFFF7ED), // subtle warm tone
       body: Stack(
         children: [
-          // Background Image
+          // Gradient background
           Container(
             decoration: const BoxDecoration(
-              image: DecorationImage(
-                image: AssetImage(
-                  'assets/images/B05B1052-49AE-412B-822C-32F833771C6D.jpeg',
-                ),
-                fit: BoxFit.cover,
+              gradient: LinearGradient(
+                colors: [Color(0xFFFF715B), Color(0xFFFEF2E4)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
             ),
           ),
-          // Dark overlay
-          Container(color: Colors.black.withOpacity(0.65)),
 
-          // Content
+          // Content with fade animation
           FadeTransition(
             opacity: _fadeIn,
-            child: isLoading()
-                ? const Center(child: CircularProgressIndicator(color: Colors.amber))
-                : SingleChildScrollView(
-              padding: const EdgeInsets.all(28),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  const SizedBox(height: 80),
-                  Text(
-                    "Hi, ${widget.employeeName}",
-                    style: const TextStyle(
-                      fontSize: 30,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                      fontFamily: 'PlayfairDisplay',
+            child: SafeArea(
+              child: _isLoading
+                  ? const Center(child: CircularProgressIndicator(color: Colors.amber))
+                  : SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 48),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Text(
+                      "Hi, ${widget.employeeName}",
+                      style: TextStyle(
+                        fontSize: 34,
+                        fontWeight: FontWeight.w900,
+                        color: darkGray,
+                        fontFamily: 'PlayfairDisplay',
+                        letterSpacing: 1.5,
+                      ),
+                      textAlign: TextAlign.center,
                     ),
-                  ),
-                  const SizedBox(height: 14),
-                  const Text(
-                    "Welcome to Lunchify!",
-                    style: TextStyle(
-                      fontSize: 20,
-                      color: Colors.white70,
-                      fontFamily: 'PlayfairDisplay',
+                    const SizedBox(height: 12),
+                    Text(
+                      "Welcome to Lunchify!",
+                      style: TextStyle(
+                        fontSize: 20,
+                        color: darkGray.withOpacity(0.7),
+                        fontFamily: 'PlayfairDisplay',
+                        fontStyle: FontStyle.italic,
+                      ),
+                      textAlign: TextAlign.center,
                     ),
-                  ),
-                  const SizedBox(height: 40),
+                    const SizedBox(height: 40),
 
-                  _buildButton(
-                    context,
-                    icon: Icons.restaurant_menu,
-                    label: "Today's Menu",
-                    page: const TodayMenuPage(),
-                  ),
-                  _buildButton(
-                    context,
-                    icon: Icons.confirmation_num,
-                    label: "Coupons Used: $_couponCount",
-                    page: CouponCount(employeeId: widget.employeeId),
-                  ),
-                  _buildButton(
-                    context,
-                    icon: Icons.qr_code_scanner,
-                    label: "Buy Lunch & Show QR",
-                    page: BuyLunchQrPage(
-                      employeeId: widget.employeeId,
-                      employeeName: widget.employeeName, // ✅ add this
+                    _animatedButton(
+                      icon: Icons.restaurant_menu,
+                      label: "Today's Menu",
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const TodayMenuPage()),
+                      ),
+                      gradientColors: [accentOrange, Colors.deepOrangeAccent],
                     ),
 
-                  ),
-                  _buildButton(
-                    context,
-                    icon: Icons.fastfood,
-                    label: "Snacks Order",
-                    page: EmployeeSnackOrderPage(employeeId: widget.employeeId),
-                  ),
-                  _buildButton(
-                    context,
-                    icon: Icons.receipt_long,
-                    label: "Snack Order Status",
-                    page: SnackOrderStatusPage(employeeId: widget.employeeId),
-                  ),
-                  _buildButton(
-                    context,
-                    icon: Icons.logout,
-                    label: "Logout",
-                    onTap: () => _logout(context),
-                  ),
-                  const SizedBox(height: 40),
-                ],
+                    _animatedButton(
+                      icon: Icons.confirmation_num,
+                      label: "Coupons Used: $_couponCount",
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => CouponCount(employeeId: widget.employeeId),
+                        ),
+                      ),
+                      gradientColors: [accentOrange, Colors.deepOrangeAccent],
+                    ),
+
+                    _animatedButton(
+                      icon: Icons.qr_code_scanner,
+                      label: "Buy Lunch & Show QR",
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => BuyLunchQrPage(
+                            employeeId: widget.employeeId,
+                            employeeName: widget.employeeName,
+                          ),
+                        ),
+                      ),
+                      gradientColors: [accentOrange, Colors.deepOrangeAccent],
+                    ),
+
+                    _animatedButton(
+                      icon: Icons.fastfood,
+                      label: "Snacks Order",
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => EmployeeSnackOrderPage(employeeId: widget.employeeId),
+                        ),
+                      ),
+                      gradientColors: [accentOrange, Colors.deepOrangeAccent],
+                    ),
+
+                    _animatedButton(
+                      icon: Icons.receipt_long,
+                      label: "Snack Order Status",
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => SnackOrderStatusPage(employeeId: widget.employeeId),
+                        ),
+                      ),
+                      gradientColors: [accentOrange, Colors.deepOrangeAccent],
+                    ),
+
+                    _animatedButton(
+                      icon: Icons.logout,
+                      label: "Logout",
+                      onTap: () => _logout(context),
+                      gradientColors: [Colors.red.shade700, Colors.red.shade900],
+                    ),
+
+                    const SizedBox(height: 36),
+                  ],
+                ),
               ),
             ),
           ),
@@ -188,71 +219,63 @@ class _LunchifyHomePageState extends State<LunchifyHomePage>
     );
   }
 
-  Widget _buildButton(
-      BuildContext context, {
-        required IconData icon,
-        required String label,
-        Widget? page,
-        VoidCallback? onTap,
-      }) {
-    final isLogout = icon == Icons.logout;
-
-    final gradientColors = isLogout
-        ? [Colors.red.shade700, Colors.red.shade900]
-        : const [Color(0xFFFFA726), Color(0xFFEF5350)];
-
+  Widget _animatedButton({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    required List<Color> gradientColors,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 14),
       child: SizedBox(
         width: double.infinity,
-        child: Container(
+        child: DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
               colors: gradientColors,
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
+            borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.4),
-                blurRadius: 16,
+                color: gradientColors.last.withOpacity(0.5),
+                blurRadius: 15,
                 spreadRadius: 1,
                 offset: const Offset(0, 8),
-              ),
+              )
             ],
-            borderRadius: BorderRadius.circular(16),
           ),
           child: Material(
             color: Colors.transparent,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(20),
             child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              splashColor: Colors.black26,
-              onTap: onTap ??
-                      () {
-                    if (page != null) {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => page),
-                      );
-                    }
-                  },
+              borderRadius: BorderRadius.circular(20),
+              onTap: onTap,
+              splashColor: Colors.black.withOpacity(0.2),
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 24),
+                padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 28),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(icon, size: 24, color: Colors.white),
-                    const SizedBox(width: 12),
+                    Icon(icon, size: 26, color: Colors.white),
+                    const SizedBox(width: 16),
                     Flexible(
                       child: Text(
                         label,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                          fontFamily: 'Roboto',
                           color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          fontFamily: 'Poppins',
+                          shadows: [
+                            Shadow(
+                              blurRadius: 5,
+                              color: Colors.black26,
+                              offset: Offset(0, 2),
+                            )
+                          ],
                         ),
                       ),
                     ),

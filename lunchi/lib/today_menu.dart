@@ -55,85 +55,80 @@ class _TodayMenuPageState extends State<TodayMenuPage> {
 
   @override
   Widget build(BuildContext context) {
+    final accentOrange = const Color(0xFFFF715B);
+
     return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: Stack(
-        children: [
-          Container(
-            decoration: const BoxDecoration(
-              image: DecorationImage(
-                image: AssetImage('assets/images/58A3E0E5-B525-4978-9A9E-C2CF92D69F49.jpeg'),
-                fit: BoxFit.cover,
+      backgroundColor: const Color(0xFFFFF7ED), // light warm brand color
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 36),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              const Text(
+                "Today's Menu",
+                style: TextStyle(
+                  fontSize: 32,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF222222),
+                  fontFamily: 'PlayfairDisplay',
+                  letterSpacing: 1.2,
+                ),
+                textAlign: TextAlign.center,
               ),
-            ),
-          ),
-          Container(color: Colors.black.withOpacity(0.5)),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  const Text(
-                    "Today's Menu",
-                    style: TextStyle(
-                      fontSize: 32,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                      fontFamily: 'PlayfairDisplay',
-                    ),
-                  ),
-                  const SizedBox(height: 30),
-                  Expanded(
-                    child: FutureBuilder<Map<String, List<String>>>(
-                      future: fetchMenu(),
-                      builder: (context, snapshot) {
-                        if (snapshot.connectionState == ConnectionState.waiting) {
-                          return const Center(
-                            child: CircularProgressIndicator(color: Colors.amber),
-                          );
-                        }
+              const SizedBox(height: 30),
+              Expanded(
+                child: FutureBuilder<Map<String, List<String>>>(
+                  future: fetchMenu(),
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(
+                        child: CircularProgressIndicator(color: Colors.amber),
+                      );
+                    }
 
-                        if (snapshot.hasError) {
-                          return const Center(
-                            child: Text(
-                              "⚠️ Error loading menu.",
-                              style: TextStyle(color: Colors.white, fontFamily: 'Roboto'),
-                            ),
-                          );
-                        }
-
-                        final foodList = snapshot.data?['food'] ?? [];
-                        final fruitList = snapshot.data?['fruits'] ?? [];
-
-                        return SingleChildScrollView(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _buildSection(
-                                emoji: '🍱',
-                                title: 'Food Menu',
-                                items: foodList.isEmpty ? ['No food today'] : foodList,
-                                color: Colors.orange.shade100,
-                              ),
-                              const SizedBox(height: 24),
-                              _buildSection(
-                                emoji: '🍓',
-                                title: 'Fruit Menu',
-                                items: fruitList.isEmpty ? ['No fruits today'] : fruitList,
-                                color: Colors.green.shade100,
-                              ),
-                            ],
+                    if (snapshot.hasError) {
+                      return const Center(
+                        child: Text(
+                          "⚠️ Error loading menu.",
+                          style: TextStyle(
+                            color: Colors.redAccent,
+                            fontFamily: 'Roboto',
+                            fontWeight: FontWeight.w600,
                           ),
-                        );
-                      },
-                    ),
-                  ),
-                ],
+                        ),
+                      );
+                    }
+
+                    final foodList = snapshot.data?['food'] ?? [];
+                    final fruitList = snapshot.data?['fruits'] ?? [];
+
+                    return SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildSection(
+                            emoji: '🍱',
+                            title: 'Food Menu',
+                            items: foodList.isEmpty ? ['No food available today'] : foodList,
+                            gradientColors: [accentOrange.withOpacity(0.85), accentOrange],
+                          ),
+                          const SizedBox(height: 28),
+                          _buildSection(
+                            emoji: '🍓',
+                            title: 'Fruit Menu',
+                            items: fruitList.isEmpty ? ['No fruits available today'] : fruitList,
+                            gradientColors: [Colors.green.shade400.withOpacity(0.85), Colors.green.shade700],
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -142,7 +137,7 @@ class _TodayMenuPageState extends State<TodayMenuPage> {
     required String emoji,
     required String title,
     required List<String> items,
-    required Color color,
+    required List<Color> gradientColors,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -152,29 +147,29 @@ class _TodayMenuPageState extends State<TodayMenuPage> {
           style: const TextStyle(
             fontSize: 26,
             fontWeight: FontWeight.bold,
-            color: Colors.white,
+            color: Color(0xFF222222),
             fontFamily: 'PlayfairDisplay',
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 20),
         Column(
           children: items.map((item) {
             return Container(
               width: double.infinity,
               margin: const EdgeInsets.only(bottom: 16),
-              padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 20),
+              padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 24),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFFFA726), Color(0xFFEF5350)],
+                gradient: LinearGradient(
+                  colors: gradientColors,
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: const [
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [
                   BoxShadow(
-                    color: Colors.black26,
-                    blurRadius: 6,
-                    offset: Offset(2, 3),
+                    color: Colors.black.withOpacity(0.15),
+                    blurRadius: 10,
+                    offset: const Offset(0, 5),
                   ),
                 ],
               ),
@@ -185,6 +180,13 @@ class _TodayMenuPageState extends State<TodayMenuPage> {
                   color: Colors.white,
                   fontWeight: FontWeight.w600,
                   fontFamily: 'Roboto',
+                  shadows: [
+                    Shadow(
+                      color: Colors.black45,
+                      offset: Offset(0, 1),
+                      blurRadius: 2,
+                    )
+                  ],
                 ),
               ),
             );

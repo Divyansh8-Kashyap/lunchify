@@ -1,6 +1,6 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'dart:convert';
 import '../config.dart'; // Make sure AppConfig.snacks points to /api/snacks
 
 class SnacksOrdersPage extends StatefulWidget {
@@ -15,6 +15,8 @@ class _SnacksOrdersPageState extends State<SnacksOrdersPage> {
   final TextEditingController _priceController = TextEditingController();
   bool _isSubmitting = false;
   List<Map<String, dynamic>> _snacks = [];
+
+  final Color accentOrange = const Color(0xFFFF715B);
 
   @override
   void initState() {
@@ -35,9 +37,7 @@ class _SnacksOrdersPageState extends State<SnacksOrdersPage> {
         } else {
           throw Exception('Unexpected response format');
         }
-        setState(() {
-          _snacks = snackList;
-        });
+        setState(() => _snacks = snackList);
       } else {
         throw Exception('Failed to load snacks');
       }
@@ -79,7 +79,10 @@ class _SnacksOrdersPageState extends State<SnacksOrdersPage> {
         await _fetchSnacks();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text("✅ Snack Added Successfully")),
+            SnackBar(
+              content: const Text("✅ Snack Added Successfully"),
+              backgroundColor: accentOrange,
+            ),
           );
         }
       } else {
@@ -104,7 +107,10 @@ class _SnacksOrdersPageState extends State<SnacksOrdersPage> {
         await _fetchSnacks();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text("🗑️ Snack Deleted")),
+            SnackBar(
+              content: const Text("🗑️ Snack Deleted"),
+              backgroundColor: accentOrange,
+            ),
           );
         }
       } else {
@@ -124,99 +130,107 @@ class _SnacksOrdersPageState extends State<SnacksOrdersPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text("Manage Snacks"),
-        backgroundColor: Colors.deepOrange,
+        backgroundColor: accentOrange,
+        elevation: 0,
       ),
       body: Stack(
         children: [
           Container(
-            decoration: const BoxDecoration(
-              image: DecorationImage(
-                image: AssetImage("assets/images/snacks_bg.jpg"),
-                fit: BoxFit.cover,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [accentOrange.withOpacity(0.85), Colors.deepOrange.shade400],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
             ),
           ),
           Container(color: Colors.black.withOpacity(0.5)),
           SafeArea(
             child: Padding(
-              padding: const EdgeInsets.only(top: 80.0),
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  children: [
-                    TextField(
-                      controller: _nameController,
-                      decoration: const InputDecoration(
-                        labelText: 'Snack Name',
-                        filled: true,
-                        fillColor: Color(0xFFFFF8E1),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+              child: Column(
+                children: [
+                  TextField(
+                    controller: _nameController,
+                    decoration: InputDecoration(
+                      labelText: 'Snack Name',
+                      filled: true,
+                      fillColor: Colors.white.withOpacity(0.9),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _priceController,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(
+                      labelText: 'Cost (₹)',
+                      filled: true,
+                      fillColor: Colors.white.withOpacity(0.9),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  ElevatedButton(
+                    onPressed: _isSubmitting ? null : _addSnack,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: accentOrange,
+                      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                      elevation: 8,
+                    ),
+                    child: _isSubmitting
+                        ? const SizedBox(
+                      height: 24,
+                      width: 24,
+                      child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white),
+                    )
+                        : const Text("Add Snack", style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+                  ),
+                  const SizedBox(height: 30),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      "Available Snacks:",
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 18,
+                        color: Colors.white,
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _priceController,
-                      keyboardType: TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(
-                        labelText: 'Cost (₹)',
-                        filled: true,
-                        fillColor: Color(0xFFFFF8E1),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    ElevatedButton(
-                      onPressed: _isSubmitting ? null : _addSnack,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.deepOrange,
-                        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 24),
-                      ),
-                      child: _isSubmitting
-                          ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                      )
-                          : const Text("Add Snack", style: TextStyle(fontSize: 18)),
-                    ),
-                    const SizedBox(height: 20),
-                    const Align(
-                      alignment: Alignment.centerLeft,
+                  ),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: _snacks.isEmpty
+                        ? const Center(
                       child: Text(
-                        "Available Snacks:",
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                          color: Colors.white,
-                        ),
+                        "No snacks available.",
+                        style: TextStyle(color: Colors.white, fontSize: 16),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Expanded(
-                      child: _snacks.isEmpty
-                          ? const Center(
-                        child: Text(
-                          "No snacks available.",
-                          style: TextStyle(color: Colors.white),
-                        ),
-                      )
-                          : ListView.builder(
-                        itemCount: _snacks.length,
-                        itemBuilder: (context, index) {
-                          final snack = _snacks[index];
-                          return Card(
-                            child: ListTile(
-                              title: Text(snack['name'] ?? 'Unknown'),
-                              subtitle: Text("₹${snack['cost'] ?? 0}"),
-                              trailing: IconButton(
-                                icon: const Icon(Icons.delete, color: Colors.red),
-                                onPressed: () => _deleteSnack(snack['id']),
-                              ),
+                    )
+                        : ListView.builder(
+                      itemCount: _snacks.length,
+                      itemBuilder: (context, index) {
+                        final snack = _snacks[index];
+                        return Card(
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          margin: const EdgeInsets.symmetric(vertical: 6),
+                          elevation: 6,
+                          child: ListTile(
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                            title: Text(snack['name'] ?? 'Unknown', style: const TextStyle(fontWeight: FontWeight.w600)),
+                            subtitle: Text("₹${snack['cost'] ?? 0}", style: const TextStyle(color: Colors.grey)),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.delete, color: Colors.redAccent),
+                              onPressed: () => _deleteSnack(snack['id']),
+                              tooltip: 'Delete Snack',
                             ),
-                          );
-                        },
-                      ),
+                          ),
+                        );
+                      },
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),

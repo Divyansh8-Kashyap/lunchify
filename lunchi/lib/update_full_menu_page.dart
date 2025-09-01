@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
-import 'config.dart'; // Adjust path if needed
+import 'config.dart';
 
 class UpdateFullMenuPage extends StatefulWidget {
   const UpdateFullMenuPage({super.key});
@@ -14,6 +14,9 @@ class _UpdateFullMenuPageState extends State<UpdateFullMenuPage> {
   final TextEditingController foodController = TextEditingController();
   final TextEditingController fruitController = TextEditingController();
   bool isLoading = true;
+
+  final Color accentOrange = const Color(0xFFFF715B);
+  final Color backgroundColor = const Color(0xFFFFF7ED);
 
   @override
   void initState() {
@@ -45,11 +48,13 @@ class _UpdateFullMenuPageState extends State<UpdateFullMenuPage> {
         fruitController.text = fruitList.join(', ');
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("❌ Failed to load menu: $e")),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("❌ Failed to load menu: $e")),
+        );
+      }
     } finally {
-      setState(() => isLoading = false);
+      if (mounted) setState(() => isLoading = false);
     }
   }
 
@@ -76,7 +81,6 @@ class _UpdateFullMenuPageState extends State<UpdateFullMenuPage> {
     }
 
     try {
-      // ✅ Update food menu
       if (foodItems.isNotEmpty) {
         await http.post(
           Uri.parse(AppConfig.updateMenuEndpoint),
@@ -89,7 +93,6 @@ class _UpdateFullMenuPageState extends State<UpdateFullMenuPage> {
         );
       }
 
-      // ✅ Update fruit menu (same endpoint, type = fruit)
       if (fruitItems.isNotEmpty) {
         await http.post(
           Uri.parse(AppConfig.updateMenuEndpoint),
@@ -116,122 +119,112 @@ class _UpdateFullMenuPageState extends State<UpdateFullMenuPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      extendBodyBehindAppBar: true,
+      backgroundColor: backgroundColor,
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        centerTitle: true,
         title: const Text(
           "Update Today's Menu",
           style: TextStyle(
             fontFamily: 'PlayfairDisplay',
             fontWeight: FontWeight.bold,
-            color: Colors.white,
+            fontSize: 24,
+            color: Color(0xFFFF715B),
+            letterSpacing: 1.5,
           ),
         ),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: true,
       ),
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: Image.asset(
-              'assets/images/F5AA3692-4C45-4377-A990-9A981EED30BE.jpeg',
-              fit: BoxFit.cover,
-              color: Colors.black.withOpacity(0.4),
-              colorBlendMode: BlendMode.darken,
-            ),
-          ),
-          isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 100, 20, 30),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    "🍱 Food Menu",
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontFamily: 'PlayfairDisplay',
-                      fontSize: 18,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: foodController,
-                    maxLines: 3,
-                    style: const TextStyle(color: Colors.black),
-                    decoration: InputDecoration(
-                      filled: true,
-                      fillColor: Colors.white.withOpacity(0.9),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      hintText: 'e.g. Rice, Dal, Paneer, Roti',
-                      hintStyle: const TextStyle(color: Colors.grey),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  const Text(
-                    "🍓 Fruit Menu",
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontFamily: 'PlayfairDisplay',
-                      fontSize: 18,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: fruitController,
-                    maxLines: 2,
-                    style: const TextStyle(color: Colors.black),
-                    decoration: InputDecoration(
-                      filled: true,
-                      fillColor: Colors.white.withOpacity(0.9),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      hintText: 'e.g. Apple, Banana, Orange',
-                      hintStyle: const TextStyle(color: Colors.grey),
-                    ),
-                  ),
-                  const SizedBox(height: 30),
-                  GestureDetector(
-                    onTap: updateMenus,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      decoration: BoxDecoration(
-                        color: Colors.lightGreenAccent.shade100.withOpacity(0.9),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.black, width: 1.5),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.2),
-                            blurRadius: 6,
-                            offset: const Offset(2, 4),
-                          ),
-                        ],
-                      ),
-                      child: const Center(
-                        child: Text(
-                          "💾 Save Both Menus",
-                          style: TextStyle(
-                            color: Colors.black,
-                            fontWeight: FontWeight.bold,
-                            fontFamily: 'Roboto',
-                            fontSize: 16,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+      body: isLoading
+          ? const Center(child: CircularProgressIndicator(color: Color(0xFFFF715B)))
+          : SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 36),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                "🍱 Food Menu",
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 20,
+                  fontFamily: 'PlayfairDisplay',
+                  color: accentOrange,
+                  letterSpacing: 1,
+                ),
               ),
-            ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: foodController,
+                maxLines: 3,
+                style: const TextStyle(color: Colors.black, fontSize: 16),
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: Colors.white.withOpacity(0.95),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    borderSide: BorderSide.none,
+                  ),
+                  hintText: 'e.g. Rice, Dal, Paneer, Roti',
+                  hintStyle: const TextStyle(color: Colors.grey),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                ),
+              ),
+              const SizedBox(height: 32),
+              Text(
+                "🍓 Fruit Menu",
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 20,
+                  fontFamily: 'PlayfairDisplay',
+                  color: accentOrange,
+                  letterSpacing: 1,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: fruitController,
+                maxLines: 2,
+                style: const TextStyle(color: Colors.black, fontSize: 16),
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: Colors.white.withOpacity(0.95),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    borderSide: BorderSide.none,
+                  ),
+                  hintText: 'e.g. Apple, Banana, Orange',
+                  hintStyle: const TextStyle(color: Colors.grey),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                ),
+              ),
+              const SizedBox(height: 40),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: updateMenus,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: accentOrange,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                    elevation: 8,
+                    shadowColor: accentOrange.withOpacity(0.6),
+                  ),
+                  child: const Text(
+                    "💾 Save Both Menus",
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 18,
+                      fontFamily: 'Roboto',
+                      color: Colors.white,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

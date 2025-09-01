@@ -54,8 +54,7 @@ class _LoginPageState extends State<LoginPage> {
         AuthService.token = json['token'];
         AuthService.user = json['user'];
 
-        final bool isAdmin = AuthService.user?['is_admin'] == 1; // since MySQL tinyint
-
+        final bool isAdmin = AuthService.user?['is_admin'] == 1;
         final name = AuthService.user?['name'] ?? '';
         final empId = AuthService.user?['employeeId'] ?? '';
         final token = AuthService.token ?? '';
@@ -64,20 +63,14 @@ class _LoginPageState extends State<LoginPage> {
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(
-              builder: (_) => AdminPage(
-                adminName: name,
-                jwtToken: token,
-              ),
+              builder: (_) => AdminPage(adminName: name, jwtToken: token),
             ),
           );
         } else {
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(
-              builder: (_) => LunchifyHomePage(
-                employeeName: name,
-                employeeId: empId,
-              ),
+              builder: (_) => LunchifyHomePage(employeeName: name, employeeId: empId),
             ),
           );
         }
@@ -92,17 +85,15 @@ class _LoginPageState extends State<LoginPage> {
     setState(() => isLoading = false);
   }
 
-  // Optional: Google Sign-In
   Future<void> _loginWithGoogle() async {
     setState(() => isLoading = true);
     try {
       final GoogleSignInAccount? googleUser = await GoogleSignIn().signIn();
       if (googleUser == null) {
         setState(() => isLoading = false);
-        return; // User cancelled
+        return;
       }
 
-      // Send googleUser.email to backend to verify employee ID mapping
       final response = await http.post(
         Uri.parse('${AppConfig.apiBaseUrl}/api/login/google'),
         headers: {'Content-Type': 'application/json'},
@@ -147,98 +138,193 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    final accentColor = const Color(0xFFFF6F4E); // coral orange accent color matching AdminPage
     return Scaffold(
+      backgroundColor: Colors.white,
       body: Stack(
         children: [
-          Image.asset(
-            "assets/images/8BAE09D1-7DE6-42A7-BD6E-D33305007554.jpeg",
-            fit: BoxFit.cover,
-            width: double.infinity,
-            height: double.infinity,
-          ),
-          Container(color: Colors.black.withOpacity(0.5)),
-          Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Column(
-                children: [
-                  const Text(
-                    "Login",
-                    style: TextStyle(
-                      fontSize: 36,
-                      color: Colors.amberAccent,
-                      fontFamily: 'PlayfairDisplay',
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 30),
-                  TextField(
-                    controller: employeeIdController,
-                    keyboardType: TextInputType.text,
-                    decoration: const InputDecoration(
-                      labelText: 'Employee ID',
-                      prefixIcon: Icon(Icons.badge),
-                      filled: true,
-                      fillColor: Colors.white,
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: passwordController,
-                    obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Password',
-                      prefixIcon: Icon(Icons.lock),
-                      filled: true,
-                      fillColor: Colors.white,
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  ElevatedButton(
-                    onPressed: isLoading ? null : _loginWithEmployeeId,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.amber,
-                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 24),
-                    ),
-                    child: isLoading
-                        ? const CircularProgressIndicator(color: Colors.white)
-                        : const Text("Login", style: TextStyle(fontSize: 18)),
-                  ),
-                  const SizedBox(height: 12),
-                  ElevatedButton.icon(
-                    onPressed: isLoading ? null : _loginWithGoogle,
-                    icon: const Icon(Icons.login),
-                    label: const Text("Login with Google"),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.blue,
-                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 24),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextButton(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const ForgotPasswordPage()),
-                      );
-                    },
-                    child: const Text("Forgot Password?", style: TextStyle(color: Colors.white)),
-                  ),
-                  TextButton(
-                    onPressed: () {
-                      Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(builder: (_) => const SignUpPage()),
-                      );
-                    },
-                    child: const Text("Don't have an account? Sign up", style: TextStyle(color: Colors.white)),
-                  ),
-                ],
+          // Soft warm gradient background similar to AdminPage
+          Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFFFFECE5), Color(0xFFFFD9C9)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
             ),
-          )
+          ),
+          Center(
+            child: SingleChildScrollView(
+              child: Container(
+                width: double.infinity,
+                margin: const EdgeInsets.symmetric(horizontal: 28),
+                padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 28),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(28),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.1),
+                      blurRadius: 16,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: accentColor.withOpacity(0.15),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(Icons.fastfood_rounded, size: 46, color: accentColor),
+                    ),
+                    const SizedBox(height: 22),
+                    Text(
+                      "LUNCHIFY",
+                      style: TextStyle(
+                        fontSize: 34,
+                        fontWeight: FontWeight.bold,
+                        color: accentColor,
+                        letterSpacing: 2,
+                        fontFamily: 'PlayfairDisplay', // use same elegant font family
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      "Welcome back!",
+                      style: TextStyle(
+                        fontSize: 16,
+                        color: Color(0xFF6D4C41), // muted brownish color for text
+                        fontWeight: FontWeight.w500,
+                        fontFamily: 'PlayfairDisplay',
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    TextField(
+                      controller: employeeIdController,
+                      decoration: InputDecoration(
+                        labelText: 'Employee ID',
+                        prefixIcon: const Icon(Icons.badge_outlined, color: Colors.grey),
+                        filled: true,
+                        fillColor: Colors.grey[100],
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide.none,
+                        ),
+                        labelStyle: const TextStyle(fontFamily: 'PlayfairDisplay'),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    TextField(
+                      controller: passwordController,
+                      obscureText: true,
+                      decoration: InputDecoration(
+                        labelText: 'Password',
+                        prefixIcon: const Icon(Icons.lock_outline, color: Colors.grey),
+                        filled: true,
+                        fillColor: Colors.grey[100],
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide.none,
+                        ),
+                        labelStyle: const TextStyle(fontFamily: 'PlayfairDisplay'),
+                      ),
+                    ),
+                    const SizedBox(height: 30),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: isLoading ? null : _loginWithEmployeeId,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: accentColor,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          elevation: 6,
+                          shadowColor: Colors.black38,
+                        ),
+                        child: isLoading
+                            ? const CircularProgressIndicator(color: Colors.white)
+                            : const Text(
+                          "Login",
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            fontFamily: 'PlayfairDisplay',
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: isLoading ? null : _loginWithGoogle,
+                        icon: Icon(Icons.login, color: accentColor),
+                        label: Text(
+                          "Login with Google",
+                          style: TextStyle(
+                            color: accentColor,
+                            fontWeight: FontWeight.w600,
+                            fontFamily: 'PlayfairDisplay',
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(color: accentColor, width: 2),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          elevation: 0,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        TextButton(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => const ForgotPasswordPage()),
+                            );
+                          },
+                          child: Text(
+                            "Forgot Password?",
+                            style: TextStyle(
+                              color: accentColor,
+                              fontWeight: FontWeight.w500,
+                              fontFamily: 'PlayfairDisplay',
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            Navigator.pushReplacement(
+                              context,
+                              MaterialPageRoute(builder: (_) => const SignUpPage()),
+                            );
+                          },
+                          child: const Text(
+                            "Sign up",
+                            style: TextStyle(
+                              color: Colors.black87,
+                              fontWeight: FontWeight.w600,
+                              fontFamily: 'PlayfairDisplay',
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  ],
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );

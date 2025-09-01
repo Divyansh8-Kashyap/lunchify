@@ -32,9 +32,6 @@ class _AdminPendingRequestsPageState extends State<AdminPendingRequestsPage> {
       final fruitRes = await http.get(Uri.parse(AppConfig.fruitLunchOrdersDetails));
       final foodRes = await http.get(Uri.parse(AppConfig.foodLunchOrdersDetails));
 
-      print('Fruit response: ${fruitRes.statusCode}, body: ${fruitRes.body}');
-      print('Food response: ${foodRes.statusCode}, body: ${foodRes.body}');
-
       if (fruitRes.statusCode == 200 && foodRes.statusCode == 200) {
         final List<dynamic> fruitJson = json.decode(fruitRes.body);
         final List<dynamic> foodJson = json.decode(foodRes.body);
@@ -42,26 +39,24 @@ class _AdminPendingRequestsPageState extends State<AdminPendingRequestsPage> {
         setState(() {
           fruitRequests = fruitJson.cast<Map<String, dynamic>>();
           foodRequests = foodJson.cast<Map<String, dynamic>>();
+          loading = false;
         });
       } else {
         setState(() {
           error = 'Failed to load requests: Fruit ${fruitRes.statusCode}, Food ${foodRes.statusCode}';
+          loading = false;
         });
       }
     } catch (e) {
       setState(() {
         error = 'Error: $e';
-      });
-    } finally {
-      setState(() {
         loading = false;
       });
     }
   }
 
   Future<void> _updateStatus(String type, int id, String status) async {
-    final baseUrl =
-        '${AppConfig.apiBaseUrl}/api/${type == 'fruit' ? 'fruit-lunch-orders' : 'food-lunch-orders'}/$id/status';
+    final baseUrl = '${AppConfig.apiBaseUrl}/api/${type == 'fruit' ? 'fruit-lunch-orders' : 'food-lunch-orders'}/$id/status';
 
     try {
       final res = await http.patch(
@@ -71,13 +66,19 @@ class _AdminPendingRequestsPageState extends State<AdminPendingRequestsPage> {
       );
 
       if (res.statusCode == 200) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Request $status')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Request $status')),
+        );
         await _fetchAllRequests();
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed: ${res.body}')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed: ${res.body}')),
+        );
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error: $e')),
+      );
     }
   }
 
@@ -91,25 +92,27 @@ class _AdminPendingRequestsPageState extends State<AdminPendingRequestsPage> {
     final date = order['date'] ?? '';
 
     return Card(
-      margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+      margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+      elevation: 5,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: ListTile(
         leading: Icon(
-          type == 'fruit' ? Icons.apple : Icons.restaurant,
-          color: type == 'fruit' ? Colors.orange : Colors.teal,
+          type == 'fruit' ? Icons.emoji_food_beverage : Icons.restaurant_menu,
+          color: type == 'fruit' ? Colors.orangeAccent : Colors.teal,
+          size: 30,
         ),
-        title: Text('$name • $empId'),
+        title: Text('$name • $empId', style: const TextStyle(fontWeight: FontWeight.w600)),
         subtitle: Text('Qty: $qty • Room: $room • Time: $time • Date: $date'),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextButton(
               onPressed: () => _updateStatus(type, id, 'accepted'),
-              child: const Text('Accept', style: TextStyle(color: Colors.green)),
+              child: const Text('Accept', style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
             ),
-            const SizedBox(width: 8),
             TextButton(
               onPressed: () => _updateStatus(type, id, 'rejected'),
-              child: const Text('Reject', style: TextStyle(color: Colors.red)),
+              child: const Text('Reject', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
             ),
           ],
         ),
@@ -119,43 +122,45 @@ class _AdminPendingRequestsPageState extends State<AdminPendingRequestsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final noRequests = fruitRequests.isEmpty && foodRequests.isEmpty;
+    final bool noRequests = fruitRequests.isEmpty && foodRequests.isEmpty;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Pending Delivery Requests'),
+        backgroundColor: Colors.orangeAccent,
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: _fetchAllRequests,
+            tooltip: 'Refresh',
           ),
         ],
       ),
       body: loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: CircularProgressIndicator(color: Colors.orangeAccent))
           : error != null
-          ? Center(child: Text(error!, style: const TextStyle(color: Colors.red)))
+          ? Center(child: Text(error!, style: const TextStyle(color: Colors.red, fontSize: 16)))
           : noRequests
-          ? const Center(child: Text('No pending delivery requests for today.'))
+          ? const Center(child: Text('No pending delivery requests for today.', style: TextStyle(fontSize: 18)))
           : RefreshIndicator(
         onRefresh: _fetchAllRequests,
         child: ListView(
           children: [
             if (fruitRequests.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.all(8.0),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                 child: Text(
-                  'Fruit Lunch Orders',
-                  style: Theme.of(context).textTheme.titleLarge,
+                  '🍱 Fruit Lunch Orders',
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Colors.orangeAccent, fontWeight: FontWeight.bold),
                 ),
               ),
             ...fruitRequests.map((o) => _buildCard(o, 'fruit')),
             if (foodRequests.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.all(8.0),
+                padding: const EdgeInsets.fromLTRB(16, 32, 16, 8),
                 child: Text(
-                  'Food Lunch Orders',
-                  style: Theme.of(context).textTheme.titleLarge,
+                  '🍴 Food Lunch Orders',
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Colors.teal, fontWeight: FontWeight.bold),
                 ),
               ),
             ...foodRequests.map((o) => _buildCard(o, 'food')),
